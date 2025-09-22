@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+	<meta charset="UTF-8">
+	<title>Jogo da Memória</title>
+	<style>
+		body {
+			background: linear-gradient(135deg, #ff00cc 0%, #3333ff 100%);
+			min-height: 100vh;
+			margin: 0;
+			font-family: 'Segoe UI', Arial, sans-serif;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: flex-start;
+		}
+		h1 {
+			color: #fff700;
+			text-shadow: 2px 2px 8px #ff00cc;
+			margin-top: 30px;
+			font-size: 2.5em;
+		}
+		.logo {
+			margin: 20px 0;
+			border-radius: 20px;
+			box-shadow: 0 0 20px #fff700;
+			width: 180px;
+			height: auto;
+		}
+		.game-board {
+			display: grid;
+			grid-template-columns: repeat(4, 120px);
+			grid-gap: 20px;
+			margin: 40px 0;
+			justify-content: center;
+		}
+		.card {
+			width: 120px;
+			height: 160px;
+			background: #fff700;
+			border-radius: 16px;
+			box-shadow: 0 0 12px #ff00cc;
+			cursor: pointer;
+			position: relative;
+			perspective: 600px;
+			transition: box-shadow 0.2s;
+		}
+		.card.flipped {
+			box-shadow: 0 0 24px #3333ff;
+		}
+		.card-inner {
+			position: absolute;
+			width: 100%;
+			height: 100%;
+			transition: transform 0.5s;
+			transform-style: preserve-3d;
+		}
+		.card.flipped .card-inner {
+			transform: rotateY(180deg);
+		}
+		.card-front, .card-back {
+			position: absolute;
+			width: 100%;
+			height: 100%;
+			backface-visibility: hidden;
+			border-radius: 16px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.card-front {
+			background: #fff700;
+			font-size: 2em;
+			color: #ff00cc;
+		}
+		.card-back {
+			background: #3333ff;
+			transform: rotateY(180deg);
+		}
+		.card-back img {
+			width: 100px;
+			height: 140px;
+			object-fit: cover;
+			border-radius: 12px;
+			box-shadow: 0 0 8px #fff700;
+		}
+		.win-message {
+			color: #fff700;
+			font-size: 2em;
+			margin-top: 20px;
+			text-shadow: 2px 2px 8px #3333ff;
+			display: none;
+		}
+		button {
+			background: #ff00cc;
+			color: #fff700;
+			border: none;
+			border-radius: 10px;
+			padding: 12px 28px;
+			font-size: 1.2em;
+			cursor: pointer;
+			box-shadow: 0 0 10px #fff700;
+			margin-top: 20px;
+			transition: background 0.2s;
+		}
+		button:hover {
+			background: #3333ff;
+			color: #fff700;
+		}
+	</style>
+</head>
+<body>
+	<div id="pairsLeft" style="position:absolute;top:20px;left:30px;font-size:1.2em;color:#fff700;text-shadow:2px 2px 8px #3333ff;"></div>
+	<h1>Jogo da Memória</h1>
+	<!-- Logo removida, imagem 10.jpg só aparece na vitória -->
+	<div class="game-board" id="gameBoard"></div>
+	<div class="win-message" id="winMessage" style="display:none; flex-direction:column; align-items:center;">
+		<img src="images/10.jpg" alt="Parabéns!" style="max-width:300px; margin-bottom:20px; border-radius:20px; box-shadow:0 0 20px #fff700;">
+		Parabéns! Você venceu!
+	</div>
+	<button onclick="restartGame()">Reiniciar</button>
+	<script>
+
+	const pairsLeftDiv = document.getElementById('pairsLeft');
+		const imageNames = ['1.jpg','2.jpg','3.jpg','4.jpg','5.jpg','7.jpg','8.jpg','9.jpg'];
+		const images = imageNames.concat(imageNames); // 8 pares = 16 cartas
+		let shuffledImages = [];
+		let firstCard = null, secondCard = null;
+		let lockBoard = false;
+		let matches = 0;
+		let totalPairs = imageNames.length;
+
+		function shuffle(array) {
+			for (let i = array.length - 1; i > 0; i--) {
+				const j = Math.floor(Math.random() * (i + 1));
+				[array[i], array[j]] = [array[j], array[i]];
+			}
+			return array;
+		}
+
+		function updatePairsLeft() {
+			pairsLeftDiv.textContent = `Pares restantes: ${totalPairs - matches}`;
+		}
+
+		function createBoard() {
+			const board = document.getElementById('gameBoard');
+			board.innerHTML = '';
+			shuffledImages = shuffle([...images]);
+			matches = 0;
+			document.getElementById('winMessage').style.display = 'none';
+			updatePairsLeft();
+			shuffledImages.forEach((img, idx) => {
+				const card = document.createElement('div');
+				card.classList.add('card');
+				card.dataset.image = img;
+				card.innerHTML = `
+					<div class="card-inner">
+						<div class="card-front"></div>
+						<div class="card-back"><img src="images/${img}" alt="Carta"></div>
+					</div>
+				`;
+				card.addEventListener('click', flipCard);
+				board.appendChild(card);
+			});
+		}
+
+		function flipCard() {
+			if (lockBoard) return;
+			if (this.classList.contains('flipped')) return;
+			this.classList.add('flipped');
+			if (!firstCard) {
+				firstCard = this;
+				return;
+			}
+			secondCard = this;
+			lockBoard = true;
+			checkForMatch();
+		}
+
+		function checkForMatch() {
+			const isMatch = firstCard.dataset.image === secondCard.dataset.image;
+			if (isMatch) {
+				matches++;
+				updatePairsLeft();
+				firstCard.removeEventListener('click', flipCard);
+				secondCard.removeEventListener('click', flipCard);
+				resetTurn();
+				if (matches === totalPairs) {
+					document.getElementById('winMessage').style.display = 'block';
+				}
+			} else {
+				setTimeout(() => {
+					firstCard.classList.remove('flipped');
+					secondCard.classList.remove('flipped');
+					resetTurn();
+				}, 900);
+			}
+		}
+
+		function resetTurn() {
+			[firstCard, secondCard] = [null, null];
+			lockBoard = false;
+		}
+
+		function restartGame() {
+			createBoard();
+		}
+
+		createBoard();
+	</script>
+</body>
+</html>
